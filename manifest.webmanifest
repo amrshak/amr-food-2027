@@ -1,0 +1,22 @@
+{
+  "id": "./",
+  "name": "مفكرة طعام عمرو 2027",
+  "short_name": "طعام عمرو 2027",
+  "description": "مفكرة شخصية لتسجيل الوجبات اليومية وإحصائيات الطعام لعام 2027 بدون إنترنت.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "dir": "rtl",
+  "lang": "ar",
+  "theme_color": "#15803d",
+  "background_color": "#f3f8f4",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
