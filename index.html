@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#15803d">
+  <meta name="description" content="مفكرة طعام عمرو 2027 - سجل وجباتك اليومية وإحصائيات الطعام لعام 2027">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>مفكرة طعام عمرو 2027</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- الشريط العلوي -->
+    <header class="app-header">
+      <div class="header-brand">
+        <div class="brand-badge" aria-hidden="true">🍽️</div>
+        <div>
+          <h1 class="app-title">مفكرة طعام عمرو 2027</h1>
+          <p class="app-subtitle" id="network-status">جاهز للعمل بدون إنترنت</p>
+        </div>
+      </div>
+      <button type="button" id="header-install-btn" class="btn btn-sm btn-outline-light hidden" aria-label="تثبيت التطبيق">
+        تثبيت
+      </button>
+    </header>
+
+    <!-- المحتوى الرئيسي -->
+    <main class="app-main">
+      <!-- 1. شاشة اليوم -->
+      <section id="view-today" class="view active" aria-labelledby="today-heading">
+        <h2 id="today-heading" class="sr-only">وجبات اليوم</h2>
+
+        <div class="card date-nav-card">
+          <div class="date-nav-top">
+            <button type="button" id="today-prev-btn" class="icon-btn" aria-label="اليوم السابق" title="اليوم السابق">
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M8.59 16.59 13.17 12 8.59 7.41 10 6l6 6-6 6z"/></svg>
+            </button>
+            <div class="date-nav-center">
+              <div id="today-date-label" class="date-display"></div>
+              <div class="date-controls-row">
+                <input type="date" id="today-date-picker" min="2027-01-01" max="2027-12-31" aria-label="اختر تاريخاً في 2027">
+                <button type="button" id="today-reset-btn" class="chip-btn hidden">العودة لليوم</button>
+              </div>
+            </div>
+            <button type="button" id="today-next-btn" class="icon-btn" aria-label="اليوم التالي" title="اليوم التالي">
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M15.41 16.59 10.83 12l4.58-4.59L14 6l-6 6 6 6z"/></svg>
+            </button>
+          </div>
+          <div class="day-progress-row">
+            <span id="today-summary" class="summary-pill">0 / 3 وجبات مسجلة</span>
+          </div>
+        </div>
+
+        <div id="today-slots" class="meal-slots-grid"></div>
+      </section>
+
+      <!-- 2. شاشة السجل -->
+      <section id="view-history" class="view" aria-labelledby="history-heading">
+        <h2 id="history-heading" class="sr-only">السجل والتقويم</h2>
+
+        <!-- التقويم الشهري لعام 2027 -->
+        <div class="card calendar-card">
+          <div class="calendar-header">
+            <button type="button" id="cal-prev-month" class="icon-btn" aria-label="الشهر السابق">
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M8.59 16.59 13.17 12 8.59 7.41 10 6l6 6-6 6z"/></svg>
+            </button>
+            <select id="cal-month-select" class="month-select" aria-label="اختر الشهر في 2027">
+              <option value="0">يناير 2027</option>
+              <option value="1">فبراير 2027</option>
+              <option value="2">مارس 2027</option>
+              <option value="3">أبريل 2027</option>
+              <option value="4">مايو 2027</option>
+              <option value="5">يونيو 2027</option>
+              <option value="6">يوليو 2027</option>
+              <option value="7">أغسطس 2027</option>
+              <option value="8">سبتمبر 2027</option>
+              <option value="9">أكتوبر 2027</option>
+              <option value="10">نوفمبر 2027</option>
+              <option value="11">ديسمبر 2027</option>
+            </select>
+            <button type="button" id="cal-next-month" class="icon-btn" aria-label="الشهر التالي">
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M15.41 16.59 10.83 12l4.58-4.59L14 6l-6 6 6 6z"/></svg>
+            </button>
+          </div>
+          <div class="calendar-weekdays" aria-hidden="true">
+            <span>السبت</span>
+            <span>الأحد</span>
+            <span>الاثنين</span>
+            <span>الثلاثاء</span>
+            <span>الأربعاء</span>
+            <span>الخميس</span>
+            <span>الجمعة</span>
+          </div>
+          <div id="cal-grid" class="calendar-grid"></div>
+          <div id="cal-selected-banner" class="cal-selected-banner hidden"></div>
+        </div>
+
+        <!-- البحث والتصفية -->
+        <div class="card filter-card">
+          <div class="search-box">
+            <input type="search" id="history-search" placeholder="ابحث باسم الأكلة..." aria-label="البحث باسم الأكلة">
+          </div>
+          <div class="filter-row">
+            <div class="date-filter-wrap">
+              <label for="history-date-filter" class="sr-only">تصفية بالتاريخ</label>
+              <input type="date" id="history-date-filter" min="2027-01-01" max="2027-12-31" aria-label="تصفية بالتاريخ">
+              <button type="button" id="history-clear-date" class="chip-btn hidden">مسح التاريخ</button>
+            </div>
+            <button type="button" id="history-sort-btn" class="chip-btn">الأحدث أولاً</button>
+          </div>
+          <div id="history-meal-filters" class="meal-filter-chips" role="group" aria-label="تصفية بنوع الوجبة">
+            <button type="button" class="filter-chip active" data-meal-filter="all">الكل</button>
+            <button type="button" class="filter-chip" data-meal-filter="breakfast">الفطور</button>
+            <button type="button" class="filter-chip" data-meal-filter="lunch">الغداء</button>
+            <button type="button" class="filter-chip" data-meal-filter="dinner">العشاء</button>
+          </div>
+        </div>
+
+        <div class="history-meta-row">
+          <span id="history-count" class="muted-text">0 وجبة</span>
+          <button type="button" id="history-add-btn" class="btn btn-sm btn-primary">+ إضافة وجبة</button>
+        </div>
+
+        <div id="history-list" class="history-list"></div>
+      </section>
+
+      <!-- 3. شاشة الإحصائيات -->
+      <section id="view-stats" class="view" aria-labelledby="stats-heading">
+        <h2 id="stats-heading" class="sr-only">إحصائيات 2027</h2>
+        <div id="stats-content" class="stats-stack"></div>
+      </section>
+
+      <!-- 4. شاشة النسخ الاحتياطي -->
+      <section id="view-backup" class="view" aria-labelledby="backup-heading">
+        <h2 id="backup-heading" class="sr-only">النسخ الاحتياطي والإعدادات</h2>
+
+        <div class="card">
+          <h3 class="card-title">حالة البيانات المحلية</h3>
+          <p class="muted-text">جميع وجباتك محفوظة محلياً على هاتفك فقط ولا تحتاج إلى حساب أو إنترنت.</p>
+          <div class="backup-stat-box">
+            <span>إجمالي الوجبات المحفوظة حالياً</span>
+            <strong id="backup-total-count">0</strong>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title">التصدير والاستيراد</h3>
+          <div class="backup-actions">
+            <button type="button" id="btn-export-json" class="btn btn-primary btn-block">
+              تصدير نسخة احتياطية (JSON)
+            </button>
+            <button type="button" id="btn-import-json" class="btn btn-outline btn-block">
+              استعادة من نسخة احتياطية (JSON)
+            </button>
+            <input type="file" id="import-file-input" accept=".json,application/json" class="hidden">
+            <button type="button" id="btn-export-csv" class="btn btn-outline btn-block">
+              تصدير جدول بيانات (CSV)
+            </button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title">تثبيت التطبيق والعمل دون اتصال</h3>
+          <p id="pwa-status-text" class="muted-text">جارٍ فحص حالة العمل بدون إنترنت...</p>
+          <button type="button" id="btn-install-pwa" class="btn btn-primary btn-block hidden">
+            تثبيت التطبيق على أندرويد
+          </button>
+          <div class="install-hint">
+            للتثبيت يدوياً في متصفح Chrome على أندرويد: افتح قائمة المتصفح (⋮) ثم اختر <strong>إضافة إلى الشاشة الرئيسية</strong> أو <strong>تثبيت التطبيق</strong>.
+          </div>
+        </div>
+
+        <div class="card danger-card">
+          <h3 class="card-title danger-text">إعادة ضبط البيانات</h3>
+          <p class="muted-text">سيتم حذف جميع الوجبات المسجلة لعام 2027 من هذا الهاتف نهائياً.</p>
+          <button type="button" id="btn-clear-all" class="btn btn-danger btn-block">
+            مسح جميع البيانات
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <!-- شريط التنقل السفلي -->
+    <nav class="bottom-nav" aria-label="التنقل الرئيسي">
+      <button type="button" class="nav-item active" data-tab="today">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2m0 16H5V10h14z"/></svg>
+        <span>اليوم</span>
+      </button>
+      <button type="button" class="nav-item" data-tab="history">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.95 8.95 0 0 0 13 21a9 9 0 0 0 0-18m-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8z"/></svg>
+        <span>السجل</span>
+      </button>
+      <button type="button" class="nav-item" data-tab="stats">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M5 9.2h3V19H5zM10.6 5h2.8v14h-2.8zm5.6 8H19v6h-2.8z"/></svg>
+        <span>الإحصائيات</span>
+      </button>
+      <button type="button" class="nav-item" data-tab="backup">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96M17 13l-5 5-5-5h3V9h4v4z"/></svg>
+        <span>النسخ الاحتياطي</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- نافذة إضافة / تعديل وجبة -->
+  <div id="meal-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="meal-modal-title">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 id="meal-modal-title">إضافة وجبة</h3>
+        <button type="button" id="meal-modal-close" class="icon-btn" aria-label="إغلاق">✕</button>
+      </div>
+      <form id="meal-form" novalidate>
+        <div class="form-group">
+          <label for="meal-food-name">اسم الأكلة <span class="req">*</span></label>
+          <input type="text" id="meal-food-name" list="food-suggestions" maxlength="100" placeholder="مثال: مقلوبة دجاج، فول وحمص..." required autocomplete="off">
+          <datalist id="food-suggestions"></datalist>
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="meal-date">التاريخ <span class="req">*</span></label>
+            <input type="date" id="meal-date" min="2027-01-01" max="2027-12-31" required>
+          </div>
+          <div class="form-group">
+            <label for="meal-type">الوجبة <span class="req">*</span></label>
+            <select id="meal-type" required>
+              <option value="breakfast">الفطور</option>
+              <option value="lunch">الغداء</option>
+              <option value="dinner">العشاء</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <span class="field-label">مصدر الوجبة <span class="req">*</span></span>
+          <div id="meal-source-group" class="segmented-group" role="radiogroup" aria-label="مصدر الوجبة">
+            <button type="button" class="seg-btn active" data-source="home">البيت</button>
+            <button type="button" class="seg-btn" data-source="restaurant">مطعم</button>
+            <button type="button" class="seg-btn" data-source="invitation">عزومة</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <span class="field-label">التقييم <span class="req">*</span></span>
+          <div class="rating-row">
+            <div id="meal-rating-group" class="star-picker" role="radiogroup" aria-label="التقييم من 1 إلى 5 نجوم">
+              <button type="button" class="star-btn" data-rating="1" aria-label="نجمة واحدة">★</button>
+              <button type="button" class="star-btn" data-rating="2" aria-label="نجمتان">★</button>
+              <button type="button" class="star-btn" data-rating="3" aria-label="3 نجوم">★</button>
+              <button type="button" class="star-btn" data-rating="4" aria-label="4 نجوم">★</button>
+              <button type="button" class="star-btn" data-rating="5" aria-label="5 نجوم">★</button>
+            </div>
+            <span id="meal-rating-label" class="rating-value-text">اختر التقييم</span>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="meal-notes">ملاحظات (اختياري)</label>
+          <textarea id="meal-notes" rows="2" maxlength="300" placeholder="أضف ملاحظة قصيرة إن رغبت..."></textarea>
+        </div>
+
+        <div id="meal-form-error" class="form-error hidden" role="alert"></div>
+
+        <div class="modal-actions">
+          <button type="submit" class="btn btn-primary">حفظ الوجبة</button>
+          <button type="button" id="meal-modal-cancel" class="btn btn-outline">إلغاء</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- نافذة استيراد JSON -->
+  <div id="import-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="import-modal-title">
+    <div class="modal-sheet modal-compact">
+      <div class="modal-header">
+        <h3 id="import-modal-title">استيراد نسخة احتياطية</h3>
+        <button type="button" id="import-modal-close" class="icon-btn" aria-label="إغلاق">✕</button>
+      </div>
+      <p id="import-summary-text" class="modal-body-text"></p>
+      <div class="modal-actions-stack">
+        <button type="button" id="import-merge-btn" class="btn btn-primary btn-block">دمج وتحديث مع البيانات الحالية</button>
+        <button type="button" id="import-replace-btn" class="btn btn-danger btn-block">استبدال جميع البيانات الحالية</button>
+        <button type="button" id="import-cancel-btn" class="btn btn-outline btn-block">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة تأكيد مخصصة -->
+  <div id="confirm-modal" class="modal-backdrop hidden" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
+    <div class="modal-sheet modal-compact">
+      <h3 id="confirm-title" class="confirm-title">تأكيد</h3>
+      <p id="confirm-message" class="modal-body-text"></p>
+      <div class="modal-actions">
+        <button type="button" id="confirm-yes-btn" class="btn btn-danger">نعم، متابعة</button>
+        <button type="button" id="confirm-no-btn" class="btn btn-outline">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- إشعار سريع -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
