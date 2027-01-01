@@ -556,4 +556,683 @@
       if (state.historyMealFilter !== 'all' && meal.mealType !== state.historyMealFilter) {
         return false;
       }
-      if (a
+            if (activeDate && meal.date !== activeDate) {
+        return false;
+      }
+      if (queryNorm) {
+        const hay = normalizeArabicForSearch(`${meal.foodName} ${meal.notes}`);
+        if (!hay.includes(queryNorm)) return false;
+      }
+      return true;
+    });
+
+    items.sort((a, b) => {
+      const cmpDate = a.date.localeCompare(b.date);
+      if (cmpDate !== 0) return state.historySortDesc ? -cmpDate : cmpDate;
+      const orderA = MEAL_ORDER.indexOf(a.mealType);
+      const orderB = MEAL_ORDER.indexOf(b.mealType);
+      return state.historySortDesc ? orderB - orderA : orderA - orderB;
+    });
+
+    els.historyCount.textContent = `${items.length} وجبة`;
+
+    if (items.length === 0) {
+      els.historyList.innerHTML = `
+        <div class="card empty-state-card">
+          <p class="muted-text">لا توجد وجبات مطابقة للبحث أو الفلتر الحالي.</p>
+        </div>
+      `;
+      return;
+    }
+
+    els.historyList.innerHTML = items.map((meal) => {
+      const typeInfo = MEAL_TYPES[meal.mealType];
+      const sourceLabel = MEAL_SOURCES[meal.source]?.label || meal.source;
+      return `
+        <article class="history-item-card">
+          <div class="history-item-top">
+            <div>
+              <span class="badge badge-soft">${typeInfo.icon} ${typeInfo.label}</span>
+              <span class="muted-text">${escapeHtml(formatArabicDate(meal.date))}</span>
+            </div>
+            <div class="slot-actions">
+              <button type="button" class="btn btn-sm btn-outline" data-action="edit-meal" data-id="${meal.id}">تعديل</button>
+              <button type="button" class="btn btn-sm btn-danger-ghost" data-action="delete-meal" data-id="${meal.id}">حذف</button>
+            </div>
+          </div>
+          <h3 class="meal-food-title">${escapeHtml(meal.foodName)}</h3>
+          <div class="meal-badges-row">
+            <span class="badge">${escapeHtml(sourceLabel)}</span>
+            <span class="stars-inline">${renderStarsText(meal.rating)}</span>
+            <span class="muted-text">(${meal.rating}/5)</span>
+          </div>
+          ${meal.notes ? `<p class="meal-notes-box">${escapeHtml(meal.notes)}</p>` : ''}
+        </article>
+      `;
+    }).join('');
+  }
+
+  // 3. عرض شاشة الإحصائيات لعام 2027
+  function computeStats() {
+    const all = Array.from(state.meals.values()).filter((m) => isValid2027Date(m.date));
+    const totalMeals = all.length;
+
+    const dishCounts = new Map(); // normalizedKey -> { name, count, ratingSum, ratingCount }
+    const byMealType = {
+      breakfast: new Map(),
+      lunch: new Map(),
+      dinner: new Map()
+    };
+    const monthlyCounts = Array(12).fill(0);
+    const monthlyDishes = Array.from({ length: 12 }, () => new Set());
+
+    for (const meal of all) {
+      const key = normalizeArabicForSearch(meal.foodName);
+      if (!dishCounts.has(key)) {
+        dishCounts.set(key, { name: meal.foodName, count: 0, ratingSum: 0, ratingCount: 0 });
+      }
+      const dEntry = dishCounts.get(key);
+      dEntry.count += 1;
+      dEntry.ratingSum += meal.rating;
+      dEntry.ratingCount += 1;
+
+      const typeMap = byMealType[meal.mealType];
+      typeMap.set(key, {
+        name: meal.foodName,
+        count: (typeMap.get(key)?.count || 0) + 1
+      });
+
+      const mIdx = Number(meal.date.slice(5, 7)) - 1;
+      monthlyCounts[mIdx] += 1;
+      monthlyDishes[mIdx].add(key);
+    }
+
+    const ranking = Array.from(dishCounts.values())
+      .sort((a, b) => b.count - a.count || (b.ratingSum / b.ratingCount) - (a.ratingSum / a.ratingCount) || a.name.localeCompare(b.name, 'ar'));
+
+    const maxFreq = ranking.length ? ranking[0].count : 0;
+    const foodOfYearTies = maxFreq > 0 ? ranking.filter((d) => d.count === maxFreq) : [];
+
+    const topRated = Array.from(dishCounts.values())
+      .map((d) => ({ name: d.name, avg: d.ratingSum / d.ratingCount, count: d.count }))
+      .sort((a, b) => b.avg - a.avg || b.count - a.count || a.name.localeCompare(b.name, 'ar'))
+      .slice(0, 5);
+
+    let mostVariedMonth = null;
+    let maxVariety = 0;
+    for (let i = 0; i < 12; i++) {
+      const v = monthlyDishes[i].size;
+      if (v > maxVariety) {
+        maxVariety = v;
+        mostVariedMonth = i;
+      }
+    }
+
+    const topByType = (typeKey) => {
+      const arr = Array.from(byMealType[typeKey].values()).sort((a, b) => b.count - a.count);
+      return arr[0] || null;
+    };
+
+    return {
+      totalMeals,
+      distinctDishes: dishCounts.size,
+      mostFrequent: ranking[0] || null,
+      ranking,
+      foodOfYearTies,
+      maxFreq,
+      topRated,
+      monthlyCounts,
+      monthlyVariety: monthlyDishes.map((s) => s.size),
+      mostVariedMonth,
+      maxVariety,
+      topBreakfast: topByType('breakfast'),
+      topLunch: topByType('lunch'),
+      topDinner: topByType('dinner')
+    };
+  }
+
+  function renderStatsView() {
+    const s = computeStats();
+
+    if (s.totalMeals === 0) {
+      els.statsContent.innerHTML = `
+        <div class="card empty-state-card">
+          <h3 class="card-title">لا توجد بيانات بعد لعام 2027</h3>
+          <p class="muted-text">ابدأ بتسجيل وجباتك من شاشة «اليوم» وستظهر الإحصائيات والترتيب تلقائياً.</p>
+        </div>
+      `;
+      return;
+    }
+
+    const maxMonthCount = Math.max(...s.monthlyCounts, 1);
+    const monthsBarsHtml = s.monthlyCounts.map((cnt, idx) => {
+      const pct = Math.round((cnt / maxMonthCount) * 100);
+      return `
+        <div class="bar-row">
+          <span class="bar-label">${MONTHS_AR[idx]}</span>
+          <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+          <span class="bar-val">${cnt}</span>
+        </div>
+      `;
+    }).join('');
+
+    const rankingHtml = s.ranking.slice(0, 15).map((item, i) => {
+      const avg = (item.ratingSum / item.ratingCount).toFixed(1);
+      return `
+        <li class="rank-item">
+          <span class="rank-num">#${i + 1}</span>
+          <span class="rank-name">${escapeHtml(item.name)}</span>
+          <span class="rank-meta">${item.count} مرة · ★ ${avg}</span>
+        </li>
+      `;
+    }).join('');
+
+    const topRatedHtml = s.topRated.map((item) => `
+      <li class="rank-item">
+        <span class="rank-name">${escapeHtml(item.name)}</span>
+        <span class="rank-meta">★ ${item.avg.toFixed(1)} (${item.count})</span>
+      </li>
+    `).join('');
+
+    const yearFoodText = s.foodOfYearTies.length
+      ? `${s.foodOfYearTies.map((d) => escapeHtml(d.name)).join(' ، ')} (${s.maxFreq} مرات${s.foodOfYearTies.length > 1 ? ' - تعادل' : ''})`
+      : '—';
+
+    els.statsContent.innerHTML = `
+      <div class="stats-kpi-grid">
+        <div class="card kpi-card">
+          <span class="muted-text">إجمالي الوجبات</span>
+          <strong class="kpi-num">${s.totalMeals}</strong>
+        </div>
+        <div class="card kpi-card">
+          <span class="muted-text">عدد الأطباق المختلفة</span>
+          <strong class="kpi-num">${s.distinctDishes}</strong>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">أكلة العام 2027</h3>
+        <p class="highlight-stat">${yearFoodText}</p>
+        <p class="muted-text">الشهر الأكثر تنوعاً: ${s.mostVariedMonth !== null ? `${MONTHS_AR[s.mostVariedMonth]} (${s.maxVariety} أطباق مختلفة)` : '—'}</p>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">الأكثر تكراراً حسب الوجبة</h3>
+        <ul class="clean-list">
+          <li><strong>☀️ الفطور:</strong> ${s.topBreakfast ? `${escapeHtml(s.topBreakfast.name)} (${s.topBreakfast.count})` : 'لا يوجد'}</li>
+          <li><strong>🍽️ الغداء:</strong> ${s.topLunch ? `${escapeHtml(s.topLunch.name)} (${s.topLunch.count})` : 'لا يوجد'}</li>
+          <li><strong>🌙 العشاء:</strong> ${s.topDinner ? `${escapeHtml(s.topDinner.name)} (${s.topDinner.count})` : 'لا يوجد'}</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">الإحصائيات الشهرية (2027)</h3>
+        <div class="bars-list">${monthsBarsHtml}</div>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">ترتيب الأطباق حسب التكرار</h3>
+        <ol class="rank-list">${rankingHtml}</ol>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">الأعلى تقييماً</h3>
+        <ol class="rank-list">${topRatedHtml}</ol>
+      </div>
+    `;
+  }
+
+  // 4. عرض شاشة النسخ الاحتياطي
+  function renderBackupView() {
+    els.backupTotalCount.textContent = String(state.meals.size);
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    if (isStandalone) {
+      els.pwaStatusText.textContent = 'التطبيق مثبت ويعمل في وضع التطبيق المستقل (Offline Ready).';
+    } else if ('serviceWorker' in navigator) {
+      els.pwaStatusText.textContent = 'العمل بدون إنترنت مفعّل عبر Service Worker بعد التحميل الأول.';
+    } else {
+      els.pwaStatusText.textContent = 'البيانات محفوظة محلياً على هذا الجهاز.';
+    }
+
+    const canPrompt = Boolean(state.deferredInstallPrompt) && !isStandalone;
+    els.btnInstallPwa.classList.toggle('hidden', !canPrompt);
+    els.headerInstallBtn.classList.toggle('hidden', !canPrompt);
+  }
+  // المودالات: إضافة / تعديل / حذف وجبة
+  let activeMealContext = { mode: 'create', id: null };
+
+  function setFormSource(sourceKey) {
+    state.formSource = MEAL_SOURCES[sourceKey] ? sourceKey : 'home';
+    els.mealSourceGroup.querySelectorAll('.seg-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.source === state.formSource);
+    });
+  }
+
+  function setFormRating(rating) {
+    const r = Math.max(0, Math.min(5, Number(rating) || 0));
+    state.formRating = r;
+    els.mealRatingGroup.querySelectorAll('.star-btn').forEach((btn) => {
+      const val = Number(btn.dataset.rating);
+      btn.classList.toggle('active', val <= r);
+    });
+    const labels = {
+      0: 'اختر التقييم',
+      1: 'سيئة جداً (1/5)',
+      2: 'مقبولة (2/5)',
+      3: 'جيدة (3/5)',
+      4: 'جيدة جداً (4/5)',
+      5: 'ممتازة (5/5)'
+    };
+    els.mealRatingLabel.textContent = labels[r];
+  }
+
+  function openMealModal({ mode = 'create', id = null, date = null, mealType = 'breakfast' }) {
+    els.mealFormError.classList.add('hidden');
+    els.mealFormError.textContent = '';
+    activeMealContext = { mode, id };
+
+    if (mode === 'edit' && id && state.meals.has(id)) {
+      const meal = state.meals.get(id);
+      els.mealModalTitle.textContent = 'تعديل وجبة';
+      els.mealFoodName.value = meal.foodName;
+      els.mealDate.value = meal.date;
+      els.mealDate.disabled = true;
+      els.mealType.value = meal.mealType;
+      els.mealType.disabled = true;
+      setFormSource(meal.source);
+      setFormRating(meal.rating);
+      els.mealNotes.value = meal.notes || '';
+    } else {
+      els.mealModalTitle.textContent = 'إضافة وجبة';
+      els.mealFoodName.value = '';
+      const targetDate = isValid2027Date(date) ? date : state.todayDate;
+      els.mealDate.value = targetDate;
+      els.mealDate.disabled = false;
+      els.mealType.value = MEAL_TYPES[mealType] ? mealType : 'breakfast';
+      els.mealType.disabled = false;
+      setFormSource('home');
+      setFormRating(0);
+      els.mealNotes.value = '';
+    }
+
+    els.mealModal.classList.remove('hidden');
+    setTimeout(() => els.mealFoodName.focus(), 50);
+  }
+
+  function closeMealModal() {
+    els.mealModal.classList.add('hidden');
+    els.mealDate.disabled = false;
+    els.mealType.disabled = false;
+  }
+
+  async function handleMealFormSubmit(e) {
+    e.preventDefault();
+    const foodName = normalizeDishKey(els.mealFoodName.value);
+    const date = els.mealDate.value;
+    const mealType = els.mealType.value;
+    const source = state.formSource;
+    const rating = state.formRating;
+    const notes = els.mealNotes.value.trim();
+
+    if (!foodName) {
+      showFormError('اكتب اسم الأكلة أولاً.');
+      return;
+    }
+    if (!isValid2027Date(date)) {
+      showFormError('التاريخ يجب أن يكون داخل عام 2027 (من 2027-01-01 إلى 2027-12-31).');
+      return;
+    }
+    if (!MEAL_TYPES[mealType]) {
+      showFormError('اختر نوع الوجبة.');
+      return;
+    }
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+      showFormError('اختر التقييم من 1 إلى 5 نجوم.');
+      return;
+    }
+
+    const id = makeMealId(date, mealType);
+    const existing = state.meals.get(id);
+
+    if (activeMealContext.mode === 'create' && existing) {
+      const ok = await showConfirm({
+        title: 'وجبة مسجلة مسبقاً',
+        message: `يوجد بالفعل ${MEAL_TYPES[mealType].label} مسجل بتاريخ ${formatArabicDate(date)} (${existing.foodName}). هل تريد استبداله؟`,
+        yesText: 'نعم، استبدال',
+        danger: false
+      });
+      if (!ok) return;
+    }
+
+    const record = sanitizeMealRecord({ id, date, mealType, foodName, source, rating, notes });
+    if (!record) {
+      showFormError('تعذر حفظ البيانات، تحقق من الحقول.');
+      return;
+    }
+
+    await persistPutMeal(record);
+    closeMealModal();
+    renderAll();
+    showToast(activeMealContext.mode === 'edit' ? 'تم تحديث الوجبة' : 'تم حفظ الوجبة');
+  }
+
+  function showFormError(msg) {
+    els.mealFormError.textContent = msg;
+    els.mealFormError.classList.remove('hidden');
+  }
+
+  async function handleDeleteMeal(id) {
+    const meal = state.meals.get(id);
+    if (!meal) return;
+    const ok = await showConfirm({
+      title: 'حذف وجبة',
+      message: `هل تريد حذف «${meal.foodName}» من ${MEAL_TYPES[meal.mealType].label} بتاريخ ${formatArabicDate(meal.date)}؟`,
+      yesText: 'حذف',
+      danger: true
+    });
+    if (!ok) return;
+    await persistDeleteMeal(id);
+    renderAll();
+    showToast('تم حذف الوجبة');
+  }
+
+  // التصدير والاستيراد (JSON & CSV)
+  function downloadFile(content, filename, mimeType) {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function exportJson() {
+    const meals = Array.from(state.meals.values()).sort((a, b) => a.id.localeCompare(b.id));
+    const payload = {
+      app: 'amr-food-diary-2027',
+      year: YEAR,
+      exportedAt: new Date().toISOString(),
+      meals
+    };
+    downloadFile(JSON.stringify(payload, null, 2), 'amr-food-diary-2027.json', 'application/json;charset=utf-8');
+    showToast('تم تصدير النسخة الاحتياطية (JSON)');
+  }
+
+  function escapeCsvCell(val) {
+    const s = String(val ?? '');
+    const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+    return `"${safe.replace(/"/g, '""')}"`;
+  }
+
+  function exportCsv() {
+    const meals = Array.from(state.meals.values()).sort((a, b) => a.id.localeCompare(b.id));
+    const header = ['التاريخ', 'الوجبة', 'اسم الأكلة', 'المصدر', 'التقييم', 'ملاحظات'];
+    const rows = meals.map((m) => [
+      m.date,
+      MEAL_TYPES[m.mealType]?.label || m.mealType,
+      m.foodName,
+      MEAL_SOURCES[m.source]?.label || m.source,
+      m.rating,
+      m.notes || ''
+    ]);
+    const csv = '\uFEFF' + [header, ...rows].map((r) => r.map(escapeCsvCell).join(',')).join('\r\n');
+    downloadFile(csv, 'amr-food-diary-2027.csv', 'text/csv;charset=utf-8');
+    showToast('تم تصدير جدول البيانات (CSV)');
+  }
+
+  function handleImportFile(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result || ''));
+        const rawList = Array.isArray(parsed) ? parsed : parsed?.meals;
+        if (!Array.isArray(rawList)) {
+          showToast('ملف JSON غير صالح');
+          return;
+        }
+        const validMap = new Map();
+        for (const item of rawList) {
+          const clean = sanitizeMealRecord(item);
+          if (clean) validMap.set(clean.id, clean);
+        }
+        const validMeals = Array.from(validMap.values());
+        if (validMeals.length === 0) {
+          showToast('لا توجد وجبات صالحة لعام 2027 في الملف');
+          return;
+        }
+        state.pendingImportMeals = validMeals;
+        els.importSummaryText.textContent = `تم العثور على ${validMeals.length} وجبة صالحة لعام 2027. اختر طريقة الاستيراد:`;
+        els.importModal.classList.remove('hidden');
+      } catch (_) {
+        showToast('تعذر قراءة ملف JSON');
+      }
+    };
+    reader.readAsText(file, 'utf-8');
+  }
+
+  function closeImportModal() {
+    els.importModal.classList.add('hidden');
+    state.pendingImportMeals = null;
+  }
+
+  // حالة الشبكة و PWA
+  function updateNetworkStatus() {
+    const online = navigator.onLine;
+    els.networkStatus.textContent = online
+      ? 'متصل — جاهز للعمل بدون إنترنت'
+      : 'وضع عدم الاتصال — البيانات محفوظة محلياً';
+  }
+
+  function registerServiceWorker() {
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  }
+
+  // ربط الأحداث
+  function bindEvents() {
+    els.navItems.forEach((btn) => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    // شاشة اليوم
+    els.todayPrevBtn.addEventListener('click', () => {
+      state.todayDate = shiftDate(state.todayDate, -1);
+      renderTodayView();
+    });
+    els.todayNextBtn.addEventListener('click', () => {
+      state.todayDate = shiftDate(state.todayDate, 1);
+      renderTodayView();
+    });
+    els.todayDatePicker.addEventListener('change', (e) => {
+      if (isValid2027Date(e.target.value)) {
+        state.todayDate = e.target.value;
+        renderTodayView();
+      }
+    });
+    els.todayResetBtn.addEventListener('click', () => {
+      state.todayDate = getDefault2027Today();
+      renderTodayView();
+    });
+
+    const onMealActionClick = (e) => {
+      const btn = e.target.closest('[data-action]');
+      if (!btn) return;
+      const action = btn.dataset.action;
+      if (action === 'add-slot') {
+        openMealModal({ mode: 'create', date: btn.dataset.date, mealType: btn.dataset.mealType });
+      } else if (action === 'edit-meal') {
+        openMealModal({ mode: 'edit', id: btn.dataset.id });
+      } else if (action === 'delete-meal') {
+        handleDeleteMeal(btn.dataset.id);
+      }
+    };
+    els.todaySlots.addEventListener('click', onMealActionClick);
+    els.historyList.addEventListener('click', onMealActionClick);
+
+    // التقويم والسجل
+    els.calPrevMonth.addEventListener('click', () => {
+      if (state.calMonth > 0) {
+        state.calMonth -= 1;
+        renderCalendar();
+      }
+    });
+    els.calNextMonth.addEventListener('click', () => {
+      if (state.calMonth < 11) {
+        state.calMonth += 1;
+        renderCalendar();
+      }
+    });
+    els.calMonthSelect.addEventListener('change', (e) => {
+      state.calMonth = Number(e.target.value) || 0;
+      renderCalendar();
+    });
+    els.calGrid.addEventListener('click', (e) => {
+      const cell = e.target.closest('[data-cal-date]');
+      if (!cell) return;
+      const clicked = cell.dataset.calDate;
+      state.selectedCalDate = state.selectedCalDate === clicked ? null : clicked;
+      renderHistoryView();
+    });
+    els.calSelectedBanner.addEventListener('click', (e) => {
+      if (e.target.id === 'cal-clear-selection') {
+        state.selectedCalDate = null;
+        renderHistoryView();
+      }
+    });
+
+    els.historySearch.addEventListener('input', (e) => {
+      state.historySearch = e.target.value;
+      renderHistoryList();
+    });
+    els.historyDateFilter.addEventListener('change', (e) => {
+      state.historyDateFilter = isValid2027Date(e.target.value) ? e.target.value : '';
+      state.selectedCalDate = null;
+      renderHistoryView();
+    });
+    els.historyClearDate.addEventListener('click', () => {
+      state.historyDateFilter = '';
+      state.selectedCalDate = null;
+      renderHistoryView();
+    });
+    els.historySortBtn.addEventListener('click', () => {
+      state.historySortDesc = !state.historySortDesc;
+      renderHistoryList();
+    });
+    els.historyMealFilters.addEventListener('click', (e) => {
+      const chip = e.target.closest('[data-meal-filter]');
+      if (!chip) return;
+      state.historyMealFilter = chip.dataset.mealFilter;
+      els.historyMealFilters.querySelectorAll('.filter-chip').forEach((c) => {
+        c.classList.toggle('active', c === chip);
+      });
+      renderHistoryList();
+    });
+    els.historyAddBtn.addEventListener('click', () => {
+      openMealModal({ mode: 'create', date: state.selectedCalDate || state.todayDate, mealType: 'lunch' });
+    });
+
+    // نموذج الوجبة
+    els.mealModalClose.addEventListener('click', closeMealModal);
+    els.mealModalCancel.addEventListener('click', closeMealModal);
+    els.mealModal.addEventListener('click', (e) => {
+      if (e.target === els.mealModal) closeMealModal();
+    });
+    els.mealSourceGroup.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-source]');
+      if (btn) setFormSource(btn.dataset.source);
+    });
+    els.mealRatingGroup.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-rating]');
+      if (btn) setFormRating(btn.dataset.rating);
+    });
+    els.mealForm.addEventListener('submit', handleMealFormSubmit);
+
+    // النسخ الاحتياطي والاستيراد
+    els.btnExportJson.addEventListener('click', exportJson);
+    els.btnExportCsv.addEventListener('click', exportCsv);
+    els.btnImportJson.addEventListener('click', () => els.importFileInput.click());
+    els.importFileInput.addEventListener('change', handleImportFile);
+
+    els.importModalClose.addEventListener('click', closeImportModal);
+    els.importCancelBtn.addEventListener('click', closeImportModal);
+    els.importMergeBtn.addEventListener('click', async () => {
+      if (!state.pendingImportMeals) return;
+      const merged = new Map(state.meals);
+      state.pendingImportMeals.forEach((m) => merged.set(m.id, m));
+      await persistReplaceAllMeals(Array.from(merged.values()));
+      closeImportModal();
+      renderAll();
+      showToast('تم دمج النسخة الاحتياطية');
+    });
+    els.importReplaceBtn.addEventListener('click', async () => {
+      if (!state.pendingImportMeals) return;
+      await persistReplaceAllMeals(state.pendingImportMeals);
+      closeImportModal();
+      renderAll();
+      showToast('تم استبدال البيانات بالنسخة الاحتياطية');
+    });
+
+    els.btnClearAll.addEventListener('click', async () => {
+      if (state.meals.size === 0) {
+        showToast('لا توجد بيانات لحذفها');
+        return;
+      }
+      const ok = await showConfirm({
+        title: 'مسح جميع البيانات',
+        message: 'سيتم حذف جميع وجبات عام 2027 نهائياً من هذا الهاتف. هل أنت متأكد؟',
+        yesText: 'مسح الكل',
+        danger: true
+      });
+      if (!ok) return;
+      await persistReplaceAllMeals([]);
+      state.selectedCalDate = null;
+      renderAll();
+      showToast('تم مسح جميع البيانات');
+    });
+
+    // تثبيت PWA والشبكة
+    const triggerInstall = async () => {
+      if (!state.deferredInstallPrompt) return;
+      state.deferredInstallPrompt.prompt();
+      await state.deferredInstallPrompt.userChoice.catch(() => {});
+      state.deferredInstallPrompt = null;
+      renderBackupView();
+    };
+    els.btnInstallPwa.addEventListener('click', triggerInstall);
+    els.headerInstallBtn.addEventListener('click', triggerInstall);
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      state.deferredInstallPrompt = e;
+      renderBackupView();
+    });
+    window.addEventListener('appinstalled', () => {
+      state.deferredInstallPrompt = null;
+      renderBackupView();
+      showToast('تم تثبيت التطبيق');
+    });
+    window.addEventListener('online', updateNetworkStatus);
+    window.addEventListener('offline', updateNetworkStatus);
+  }
+
+  async function init() {
+    updateNetworkStatus();
+    bindEvents();
+    registerServiceWorker();
+    await loadAllMealsFromStorage();
+    renderAll();
+  }
+
+  init();
+})();
+
