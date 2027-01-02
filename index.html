@@ -118,6 +118,7 @@
             <button type="button" class="filter-chip" data-meal-filter="breakfast">الفطور</button>
             <button type="button" class="filter-chip" data-meal-filter="lunch">الغداء</button>
             <button type="button" class="filter-chip" data-meal-filter="dinner">العشاء</button>
+            <button type="button" class="filter-chip" data-meal-filter="snack">وجبة خفيفة</button>
           </div>
         </div>
 
@@ -231,8 +232,14 @@
               <option value="breakfast">الفطور</option>
               <option value="lunch">الغداء</option>
               <option value="dinner">العشاء</option>
+              <option value="snack">وجبة خفيفة</option>
             </select>
           </div>
+        </div>
+
+        <div id="meal-time-group" class="form-group hidden">
+          <label for="meal-time">وقت الوجبة الخفيفة <span class="req">*</span></label>
+          <input type="time" id="meal-time">
         </div>
 
         <div class="form-group">
