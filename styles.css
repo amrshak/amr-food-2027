@@ -265,6 +265,7 @@ html, body {
 }
 
 input[type="date"],
+input[type="time"],
 input[type="text"],
 input[type="search"],
 select,
@@ -372,6 +373,29 @@ input:focus, select:focus, textarea:focus {
   background: var(--surface-soft);
   color: var(--primary-dark);
   border: 1px solid var(--border);
+}
+
+.snack-time-badge {
+  background: var(--primary-light);
+  color: var(--primary-dark);
+  border-color: #bbf7d0;
+  font-variant-numeric: tabular-nums;
+}
+
+.snack-entries-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.snack-entry-card {
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .stars-inline {
@@ -931,7 +955,7 @@ input:focus, select:focus, textarea:focus {
 
 .segmented-group {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 8px;
 }
 
@@ -1034,8 +1058,11 @@ input:focus, select:focus, textarea:focus {
 }
 
 @media (min-width: 540px) {
+  .segmented-group {
+    grid-template-columns: repeat(4, 1fr);
+  }
   .meal-type-stats-grid {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(2, 1fr);
   }
   .modal-backdrop {
     align-items: center;
